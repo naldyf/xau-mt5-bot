@@ -1,0 +1,16 @@
+# Secrets & local environment config (NEVER commit API tokens/secrets!)
+.env
+.env.local
+.env.*.local
+
+# Local paper trading state & trade logs
+data/
+
+# Compiled MT5 binaries & temporary files
+*.ex5
+*.log
+
+# Node & OS files
+node_modules/
+.DS_Store
+*.swp

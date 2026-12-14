@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAUUSD MT5 Trading Bot Terminal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="symbol-badge">
+          <span class="gold-dot"></span>
+          <strong>XAUUSD</strong>
+          <span class="muted">Gold / USD</span>
+        </div>
+        <div class="live-ticker">
+          <div class="tick-box">
+            <span class="tick-label">BID</span>
+            <span id="hdr-bid" class="tick-val sell-color">--.--</span>
+          </div>
+          <div class="tick-box">
+            <span class="tick-label">ASK</span>
+            <span id="hdr-ask" class="tick-val buy-color">--.--</span>
+          </div>
+          <div class="tick-box">
+            <span class="tick-label">SPREAD</span>
+            <span id="hdr-spread" class="tick-val">-- pts</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-group">
+        <div id="paper-toolbar" class="paper-toolbar">
+          <span class="toolbar-label">SIM:</span>
+          <button class="btn-chip speed-btn active" data-speed="1">1x</button>
+          <button class="btn-chip speed-btn" data-speed="5">5x</button>
+          <button class="btn-chip speed-btn" data-speed="20">20x</button>
+          <button id="btn-pause" class="btn-chip" title="Pause / Resume">Pause</button>
+          <button id="btn-shock-up" class="btn-chip up" title="Simulasi News Spike Naik">+News</button>
+          <button id="btn-shock-down" class="btn-chip down" title="Simulasi News Spike Turun">-News</button>
+          <button id="btn-sync-live" class="btn-chip" title="Ambil harga XAUUSD spot terkini jika online">Sync Spot</button>
+        </div>
+
+        <button id="btn-bot-master" class="btn-bot off">
+          <span class="status-dot"></span>
+          <span id="bot-master-text">AUTO-BOT: OFF</span>
+        </button>
+
+        <button id="btn-broker-modal" class="btn-broker paper">
+          <span id="broker-badge-text">PAPER MT5</span>
+          <span class="broker-sub">Hubungkan API ▾</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MT5 Account Metrics Strip -->
+    <section class="account-strip">
+      <div class="metric">
+        <span class="metric-label">Balance</span>
+        <strong id="acc-balance">$10,000.00</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Equity</span>
+        <strong id="acc-equity">$10,000.00</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Floating P&amp;L</span>
+        <strong id="acc-floating">$0.00</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Used Margin</span>
+        <strong id="acc-margin">$0.00</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Free Margin</span>
+        <strong id="acc-freemargin">$10,000.00</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Margin Level</span>
+        <strong id="acc-marginlevel">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Daily P&amp;L</span>
+        <strong id="acc-daily">$0.00 (0.00%)</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Win Rate / Trades</span>
+        <strong id="acc-winrate">0% (0)</strong>
+      </div>
+    </section>
+
+    <!-- Main Trading Grid -->
+    <main class="workspace">
+      <!-- Left: Chart + MT5 Bottom Terminal -->
+      <div class="left-col">
+        <!-- Chart Panel -->
+        <section class="panel chart-panel">
+          <div class="chart-header">
+            <div class="tf-group">
+              <button class="tf-btn" data-tf="M1">M1</button>
+              <button class="tf-btn active" data-tf="M5">M5</button>
+              <button class="tf-btn" data-tf="M15">M15</button>
+              <button class="tf-btn" data-tf="H1">H1</button>
+            </div>
+            <div class="indicator-legend">
+              <button id="btn-toggle-sr" class="btn-chip active" title="Tampilkan / Sembunyikan Zona Support & Resistance">Zona S&amp;R: ON</button>
+              <span class="legend-item ema-fast"><i class="dot"></i>EMA <span id="lbl-emafast">9</span>: <b id="val-emafast">--</b></span>
+              <span class="legend-item ema-slow"><i class="dot"></i>EMA <span id="lbl-emaslow">21</span>: <b id="val-emaslow">--</b></span>
+              <span class="legend-item rsi">RSI(14): <b id="val-rsi">--</b></span>
+              <span id="val-trend" class="trend-pill neutral">NEUTRAL</span>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="xau-chart"></canvas>
+            <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+          </div>
+        </section>
+
+        <!-- MT5 Bottom Terminal (Positions / Pending / History / Bot Logs) -->
+        <section class="panel terminal-panel">
+          <div class="terminal-tabs">
+            <div class="tab-buttons">
+              <button class="term-tab active" data-tab="positions">Open Positions (<span id="cnt-positions">0</span>)</button>
+              <button class="term-tab" data-tab="pending">Pending Orders (<span id="cnt-pending">0</span>)</button>
+              <button class="term-tab" data-tab="history">History (<span id="cnt-history">0</span>)</button>
+              <button class="term-tab" data-tab="logs">Bot Log</button>
+              <button class="term-tab" data-tab="news">News USD (<span id="cnt-news">0</span>)</button>
+              <button class="term-tab" data-tab="backtest">Backtest</button>
+            </div>
+            <div class="quick-close-bar">
+              <button id="btn-close-profit" class="btn-mini profit">Close Profit</button>
+              <button id="btn-close-loss" class="btn-mini loss">Close Loss</button>
+              <button id="btn-close-all" class="btn-mini danger">Close All</button>
+            </div>
+          </div>
+
+          <div class="terminal-body">
+            <!-- Positions Table -->
+            <div id="tab-positions" class="tab-pane active">
+              <table class="mt5-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Type</th>
+                    <th>Lot</th>
+                    <th>Open</th>
+                    <th>Current</th>
+                    <th>SL</th>
+                    <th>TP</th>
+                    <th>Pips</th>
+                    <th>Net P&amp;L</th>
+                    <th>Aksi Cepat</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-positions"></tbody>
+              </table>
+            </div>
+
+            <!-- Pending Orders Table -->
+            <div id="tab-pending" class="tab-pane">
+              <table class="mt5-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Order Type</th>
+                    <th>Lot</th>
+                    <th>Target Price</th>
+                    <th>SL</th>
+                    <th>TP</th>
+                    <th>Comment</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-pending"></tbody>
+              </table>
+            </div>
+
+            <!-- History Table -->
+            <div id="tab-history" class="tab-pane">
+              <table class="mt5-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Type</th>
+                    <th>Lot</th>
+                    <th>Open</th>
+                    <th>Close</th>
+                    <th>Pips</th>
+                    <th>Net P&amp;L</th>
+                    <th>Reason</th>
+                    <th>Waktu</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-history"></tbody>
+              </table>
+            </div>
+
+            <!-- Bot Log -->
+            <div id="tab-logs" class="tab-pane">
+              <div id="bot-log-list" class="log-list"></div>
+            </div>
+
+            <!-- USD Economic News Calendar Tab -->
+            <div id="tab-news" class="tab-pane">
+              <div class="bt-wrap">
+                <div class="bt-toolbar">
+                  <div class="bt-controls">
+                    <button id="btn-news-refresh" class="btn-chip active">Refresh Kalender Live</button>
+                    <button id="btn-news-test" class="btn-chip down" title="Tambah simulasi berita NFP 5 menit lagi untuk uji News Pause">Simulasi NFP (+5m)</button>
+                    <input id="news-custom-title" type="text" class="input news-in" placeholder="Judul berita manual (misal: CPI / FOMC)" />
+                    <input id="news-custom-min" type="number" min="0" max="1440" value="10" class="input news-min" title="Menit dari sekarang" />
+                    <button id="btn-news-add" class="btn-chip">+ Tambah (Menit)</button>
+                  </div>
+                  <span id="news-feed-meta" class="muted-small">Sumber: Kalender Ekonomi USD (WIB)</span>
+                </div>
+                <table class="mt5-table">
+                  <thead>
+                    <tr>
+                      <th>Waktu (WIB)</th>
+                      <th>Countdown</th>
+                      <th>Impact</th>
+                      <th>Berita USD (XAUUSD)</th>
+                      <th>Forecast / Prev</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-news"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 1-Click Backtest Panel -->
+            <div id="tab-backtest" class="tab-pane">
+              <div class="bt-wrap">
+                <div class="bt-toolbar">
+                  <div class="bt-controls">
+                    <label class="muted">Jumlah Candle:</label>
+                    <select id="bt-bars" class="input bt-select">
+                      <option value="500">500 Bar</option>
+                      <option value="1000" selected>1,000 Bar</option>
+                      <option value="2000">2,000 Bar</option>
+                    </select>
+                    <button id="btn-run-backtest" class="btn-primary">Jalankan Backtest (Setting Bot Saat Ini)</button>
+                  </div>
+                  <span id="bt-meta" class="muted-small">Klik tombol untuk menguji strategi di ratusan candle historis XAUUSD.</span>
+                </div>
+
+                <div class="bt-kpi-grid">
+                  <div class="bt-kpi"><span>Net Profit</span><strong id="bt-net">—</strong></div>
+                  <div class="bt-kpi"><span>Win Rate</span><strong id="bt-wr">—</strong></div>
+                  <div class="bt-kpi"><span>Profit Factor</span><strong id="bt-pf">—</strong></div>
+                  <div class="bt-kpi"><span>Max Drawdown</span><strong id="bt-dd">—</strong></div>
+                  <div class="bt-kpi"><span>Expectancy / Trade</span><strong id="bt-exp">—</strong></div>
+                  <div class="bt-kpi"><span>Total Trades</span><strong id="bt-trades">—</strong></div>
+                </div>
+
+                <div class="bt-chart-box">
+                  <canvas id="bt-equity-canvas"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sidebar: 1-Click Buy/Sell & Auto-Bot Controls -->
+      <aside class="right-col">
+        <div class="panel sidebar-panel">
+          <div class="side-tabs">
+            <button class="side-tab active" data-side="trade">1-Klik Trade</button>
+            <button class="side-tab" data-side="bot">Auto-Bot</button>
+          </div>
+
+          <!-- Trade Panel -->
+          <div id="side-trade" class="side-pane active">
+            <div class="form-group">
+              <label>Tipe Eksekusi (MT5)</label>
+              <select id="order-mode" class="input">
+                <option value="MARKET">Market Execution (Instan)</option>
+                <option value="BUY_LIMIT">Pending: BUY LIMIT</option>
+                <option value="SELL_LIMIT">Pending: SELL LIMIT</option>
+                <option value="BUY_STOP">Pending: BUY STOP</option>
+                <option value="SELL_STOP">Pending: SELL STOP</option>
+              </select>
+            </div>
+
+            <div id="pending-price-group" class="form-group hidden">
+              <label>Target Entry Price ($)</label>
+              <div class="input-with-btn">
+                <input id="pending-price" type="number" step="0.10" class="input" placeholder="2650.00" />
+                <button id="btn-fill-price" class="btn-chip" type="button">Isi Harga</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label>Volume (Lot)</label>
+                <span id="lot-info" class="muted-small">1 pip = $0.10 | Margin ~$5</span>
+              </div>
+              <div class="lot-stepper">
+                <button id="lot-minus" type="button" class="step-btn">−</button>
+                <input id="trade-lot" type="number" step="0.01" min="0.01" max="50" value="0.01" class="input center" />
+                <button id="lot-plus" type="button" class="step-btn">+</button>
+              </div>
+              <div class="preset-row">
+                <button class="preset-btn active" data-lot="0.01">0.01</button>
+                <button class="preset-btn" data-lot="0.02">0.02</button>
+                <button class="preset-btn" data-lot="0.03">0.03</button>
+                <button class="preset-btn" data-lot="0.05">0.05</button>
+                <button class="preset-btn" data-lot="0.10">0.10</button>
+              </div>
+            </div>
+
+            <div class="sltp-grid">
+              <div class="form-group">
+                <label>Stop Loss (Pips)</label>
+                <input id="trade-sl-pips" type="number" min="0" step="1" value="25" class="input" />
+              </div>
+              <div class="form-group">
+                <label>Take Profit (Pips)</label>
+                <input id="trade-tp-pips" type="number" min="0" step="1" value="50" class="input" />
+              </div>
+            </div>
+
+            <div class="preset-row">
+              <button class="sltp-preset" data-sl="0" data-tp="0">Off</button>
+              <button class="sltp-preset" data-sl="20" data-tp="40">20 / 40</button>
+              <button class="sltp-preset active" data-sl="25" data-tp="50">25 / 50</button>
+              <button class="sltp-preset" data-sl="35" data-tp="70">35 / 70</button>
+            </div>
+
+            <div class="rr-preview" id="rr-preview">
+              <span>Risk: <b class="sell-color">-$35.00</b></span>
+              <span>Reward: <b class="buy-color">+$70.00</b></span>
+              <span>RR: <b>1 : 2.0</b></span>
+            </div>
+
+            <!-- Big Easy 1-Click BUY & SELL Buttons -->
+            <div id="market-buttons" class="trade-buttons">
+              <button id="btn-sell" class="btn-trade sell">
+                <span class="trade-action">SELL XAU</span>
+                <span id="btn-sell-price" class="trade-price">--.--</span>
+              </button>
+              <button id="btn-buy" class="btn-trade buy">
+                <span class="trade-action">BUY XAU</span>
+                <span id="btn-buy-price" class="trade-price">--.--</span>
+              </button>
+            </div>
+
+            <button id="btn-place-pending" class="btn-primary full hidden">
+              Pasang Pending Order
+            </button>
+
+            <!-- Live Signal Summary Card -->
+            <div class="signal-card">
+              <div class="signal-card-hdr">
+                <span>Radar Sinyal Auto-Bot</span>
+                <span id="radar-signal" class="signal-badge wait">WAIT</span>
+              </div>
+              <div class="sr-mini-grid">
+                <span class="sr-pill sup">Support: <b id="radar-sup">—</b></span>
+                <span class="sr-pill res">Resist: <b id="radar-res">—</b></span>
+              </div>
+              <p id="radar-reason" class="signal-reason">Memuat analisa XAUUSD...</p>
+              <div class="guard-row">
+                <span id="guard-news" class="guard-pill ok">News OK</span>
+                <span id="guard-htf" class="guard-pill ok">H1: —</span>
+                <span id="guard-spread" class="guard-pill ok">Spread OK</span>
+                <span id="guard-session" class="guard-pill ok">Sesi OK</span>
+                <span id="guard-atr" class="guard-pill ok">ATR OK</span>
+                <span id="guard-risk" class="guard-pill ok">Risk OK</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto-Bot Settings Panel -->
+          <div id="side-bot" class="side-pane">
+            <div class="bot-form">
+              <div class="form-group">
+                <label>Preset Ideal 1-Klik</label>
+                <div class="preset-row">
+                  <button type="button" class="preset-btn bot-preset active" data-preset="modal_200">Modal $200</button>
+                  <button type="button" class="preset-btn bot-preset" data-preset="balanced_pro">Balanced</button>
+                  <button type="button" class="preset-btn bot-preset" data-preset="scalping_aktif">Scalping</button>
+                  <button type="button" class="preset-btn bot-preset" data-preset="safe_live">Safe Live</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Strategi Auto-Bot</label>
+                <select id="bot-strategy" class="input">
+                  <option value="sr_hybrid" selected>S&amp;R Hybrid (Bounce/Break + EMA/RSI)</option>
+                  <option value="sr_bounce">Support &amp; Resistance (Bounce / Pantulan)</option>
+                  <option value="sr_breakout">Support &amp; Resistance (Breakout)</option>
+                  <option value="ema_rsi">EMA Crossover + RSI</option>
+                </select>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Timeframe Bot</label>
+                  <select id="bot-tf" class="input">
+                    <option value="M1">M1 (Scalping)</option>
+                    <option value="M5" selected>M5 (Intraday)</option>
+                    <option value="M15">M15 (Swing)</option>
+                    <option value="H1">H1 (Trend)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Lebar Zona S&amp;R (Pips)</label>
+                  <input id="bot-sr-zone" type="number" min="5" max="60" value="15" class="input" />
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Mode Posisi Auto-Bot</label>
+                  <select id="bot-pos-mode" class="input">
+                    <option value="multi" selected>Multi-Posisi (&gt;1 BUY &amp; SELL)</option>
+                    <option value="pyramiding">Pyramiding (Saat Profit)</option>
+                    <option value="hedging">Hedging (1 BUY + 1 SELL)</option>
+                    <option value="single">Single (1 Posisi)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Sensitivitas Entry</label>
+                  <select id="bot-sensitivity" class="input">
+                    <option value="aktif" selected>Aktif (Live + Pullback)</option>
+                    <option value="normal">Normal (Seimbang)</option>
+                    <option value="konservatif">Konservatif (Ketat)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Max Posisi Terbuka</label>
+                  <input id="bot-max-pos" type="number" min="1" max="50" value="10" class="input" />
+                </div>
+                <div class="form-group">
+                  <label>Jarak Min Layer (Pips)</label>
+                  <input id="bot-min-layer" type="number" min="0" max="200" value="20" class="input" />
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>S&amp;R Lookback (Bar)</label>
+                  <input id="bot-sr-lookback" type="number" min="25" max="200" value="80" class="input" />
+                </div>
+                <div class="form-group">
+                  <label>Max Trade / Hari</label>
+                  <input id="bot-max-daily-trades" type="number" min="1" max="1000" value="200" class="input" />
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>EMA Fast / Slow</label>
+                  <div class="dual-mini">
+                    <input id="bot-ema-fast" type="number" value="9" class="input" />
+                    <input id="bot-ema-slow" type="number" value="21" class="input" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Jam Sesi WIB (Mulai-Akhir)</label>
+                  <div class="dual-mini">
+                    <input id="bot-sess-start" type="number" min="0" max="23" value="14" class="input" />
+                    <input id="bot-sess-end" type="number" min="0" max="23" value="23" class="input" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Mode Lot</label>
+                  <select id="bot-lot-mode" class="input">
+                    <option value="risk" selected>Auto Risk %</option>
+                    <option value="fixed">Fixed Lot</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label id="lbl-bot-lot-val">Risk per Trade (%)</label>
+                  <input id="bot-lot-val" type="number" step="0.1" value="1.0" class="input" />
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Bot SL (Pips)</label>
+                  <input id="bot-sl" type="number" value="35" class="input" />
+                </div>
+                <div class="form-group">
+                  <label>Bot TP (Pips)</label>
+                  <input id="bot-tp" type="number" value="70" class="input" />
+                </div>
+              </div>
+
+              <div class="sltp-grid">
+                <div class="form-group">
+                  <label>Max Spread (Pts)</label>
+                  <input id="bot-max-spread" type="number" value="40" class="input" />
+                </div>
+                <div class="form-group">
+                  <label>Jeda News ± (Menit)</label>
+                  <div class="dual-mini">
+                    <input id="bot-news-before" type="number" min="1" max="120" value="15" class="input" title="Menit sebelum news" />
+                    <input id="bot-news-after" type="number" min="1" max="120" value="15" class="input" title="Menit sesudah news" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Max Loss Harian (%)</label>
+                <input id="bot-daily-loss" type="number" step="0.5" value="4" class="input" />
+              </div>
+
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-use-news" type="checkbox" checked />
+                  News Filter USD (Auto Pause NFP/CPI/FOMC)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-news-be" type="checkbox" checked />
+                  Auto Break-Even Posisi Profit Sebelum News
+                </label>
+              </div>
+
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-use-htf" type="checkbox" />
+                  Filter Tren Besar H1 (EMA 50 — 1 Arah Saja)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-use-session" type="checkbox" />
+                  Filter Sesi London–NY (WIB)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-use-atr" type="checkbox" checked />
+                  Filter Volatilitas ATR ($0.35–$6.50)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-sr-dynamic" type="checkbox" checked />
+                  Auto SL/TP Dinamis ikut Zona S&amp;R
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-auto-partial" type="checkbox" checked />
+                  Auto Partial TP 50% (aktif @ +25 pips)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-auto-be" type="checkbox" checked />
+                  Auto Break-Even (aktif @ +18 pips)
+                </label>
+              </div>
+              <div class="check-row">
+                <label class="checkbox-label">
+                  <input id="bot-auto-trail" type="checkbox" checked />
+                  Auto Trailing Stop (jarak 16 pips)
+                </label>
+              </div>
+
+              <button id="btn-save-bot" class="btn-primary full">Simpan Pengaturan Bot</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal: Broker & Live API Connection -->
+  <div id="broker-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Koneksi Broker &amp; Mode Trading</h3>
+        <button class="modal-close" data-close="broker-modal">×</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-bmode="paper">1. Paper Trading (MT5 Sim)</button>
+        <button class="modal-tab" data-bmode="metaapi">2. Live/Demo via MetaApi</button>
+        <button class="modal-tab" data-bmode="mt5-bridge">3. Live/Demo via MT5 Bridge (Gratis)</button>
+      </div>
+
+      <!-- Paper Mode Tab -->
+      <div id="bm-paper" class="bm-pane active">
+        <p class="modal-desc">
+          Mode simulasi dengan perhitungan <strong>100% spesifikasi MT5 XAUUSD</strong> (1 lot = 100 oz, leverage, margin, stop-out 20%, spread dinamis). Cocok untuk uji strategi tanpa risiko.
+        </p>
+        <div class="sltp-grid">
+          <div class="form-group">
+            <label>Saldo Awal Reset ($)</label>
+            <input id="paper-balance" type="number" value="200" min="50" class="input" />
+          </div>
+          <div class="form-group">
+            <label>Leverage MT5</label>
+            <select id="paper-leverage" class="input">
+              <option value="100">1:100</option>
+              <option value="200">1:200</option>
+              <option value="500" selected>1:500</option>
+              <option value="1000">1:1000</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Tipe Akun Broker</label>
+          <select id="paper-acctype" class="input">
+            <option value="standard">Standard (Spread ~24 pts, Komisi $0)</option>
+            <option value="raw">Raw ECN (Spread ~12 pts, Komisi $7/lot)</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-switch-paper" class="btn-primary">Gunakan Mode Paper</button>
+          <button id="btn-reset-paper" class="btn-danger-outline">Reset Saldo &amp; History</button>
+        </div>
+      </div>
+
+      <!-- MetaApi Cloud Tab -->
+      <div id="bm-metaapi" class="bm-pane">
+        <p class="modal-desc">
+          Hubungkan langsung ke <strong>akun MT5 Broker (Demo/Real)</strong> dari Mac tanpa perlu Windows. Buat akun di <code>app.metaapi.cloud</code>, tambahkan login MT5 broker Anda, lalu masukkan Token &amp; Account ID di bawah.
+        </p>
+        <div class="form-group">
+          <label>MetaApi API Token</label>
+          <input id="ma-token" type="password" class="input" placeholder="Paste token MetaApi di sini..." />
+        </div>
+        <div class="sltp-grid">
+          <div class="form-group">
+            <label>MetaApi Account ID</label>
+            <input id="ma-account" type="text" class="input" placeholder="contoh: 4d2f8a1c-..." />
+          </div>
+          <div class="form-group">
+            <label>Region Server</label>
+            <select id="ma-region" class="input">
+              <option value="new-york">new-york</option>
+              <option value="london">london</option>
+              <option value="singapore">singapore</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Nama Simbol XAU di Broker Anda</label>
+          <input id="ma-symbol" type="text" value="XAUUSD" class="input" placeholder="XAUUSD / XAUUSDm / GOLD" />
+        </div>
+        <div class="modal-actions">
+          <button id="btn-connect-metaapi" class="btn-primary">Tes &amp; Hubungkan ke MT5 Live/Demo</button>
+        </div>
+      </div>
+
+      <!-- Local MT5 Bridge Tab -->
+      <div id="bm-mt5-bridge" class="bm-pane">
+        <p class="modal-desc">
+          Hubungkan gratis langsung ke aplikasi <strong>MetaTrader 5</strong> Anda menggunakan file <code>mql5/XAU_MT5_HTTPBridge.mq5</code>.
+          Aktifkan <em>Allow WebRequest</em> untuk <code>http://127.0.0.1:3456</code> di MT5 &rarr; Tools &rarr; Options &rarr; Expert Advisors.
+        </p>
+        <div class="sltp-grid">
+          <div class="form-group">
+            <label>Bridge Secret Key</label>
+            <input id="br-secret" type="text" value="xau-local-secret-change-me" class="input" />
+          </div>
+          <div class="form-group">
+            <label>Simbol MT5 (cek Market Watch)</label>
+            <input id="br-symbol" type="text" value="XAUUSD.vxc" class="input" placeholder="XAUUSD.vxc atau XAUUSD" />
+          </div>
+        </div>
+        <div id="bridge-status-box" class="status-note">Status Bridge: Menunggu sinyal EA dari MetaTrader 5...</div>
+        <div class="modal-actions">
+          <button id="btn-connect-bridge" class="btn-primary">Aktifkan MT5 Local Bridge</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit SL/TP -->
+  <div id="modify-modal" class="modal hidden">
+    <div class="modal-card small">
+      <div class="modal-header">
+        <h3 id="mod-title">Edit SL / TP</h3>
+        <button class="modal-close" data-close="modify-modal">×</button>
+      </div>
+      <div class="sltp-grid">
+        <div class="form-group">
+          <label>Stop Loss Price ($)</label>
+          <input id="mod-sl" type="number" step="0.01" class="input" placeholder="Kosong = hapus SL" />
+        </div>
+        <div class="form-group">
+          <label>Take Profit Price ($)</label>
+          <input id="mod-tp" type="number" step="0.01" class="input" placeholder="Kosong = hapus TP" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-save-modify" class="btn-primary">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

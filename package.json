@@ -1,0 +1,13 @@
+{
+  "name": "xau-mt5-bot",
+  "version": "1.0.0",
+  "description": "XAUUSD MetaTrader 5 Trading Bot (MT5-accurate Paper Engine + Broker API Adapters + Native MQL5 EA)",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/engine.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
